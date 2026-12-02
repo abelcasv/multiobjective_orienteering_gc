@@ -7,12 +7,12 @@ El código, los datos y los resultados están en el repositorio del proyecto. La
 \begin{verbatim}
 pip install -r requirements.txt
 python main.py                              # frentes y rutas (semilla 42)
-python -m src.benchmarks.zdt                # validación ZDT1, ZDT2 y ZDT3
+python -m src.benchmarks.zdt                # NSGA-II continuo en ZDT1-ZDT3
 python -m src.benchmarks.statistical_suite  # batería de 15 semillas y Wilcoxon
 python scripts/hyperparameter_study.py      # estudio de hiperparámetros
 python scripts/sensitivity_analysis.py      # análisis de sensibilidad
 python scripts/make_figures.py              # figuras de la memoria
-python -m unittest discover -s tests -v     # 20 pruebas unitarias
+python -m unittest discover -s tests -v     # 67 pruebas unitarias
 \end{verbatim}
 \end{small}
 

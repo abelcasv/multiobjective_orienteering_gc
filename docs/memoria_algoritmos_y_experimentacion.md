@@ -33,7 +33,7 @@ En optimización multiobjetivo no basta con comparar un valor escalar final; la 
 
 - **Familia analítica ZDT (Zitzler, Deb & Thiele, 2000):** Conjunto de funciones continuas de prueba con frente de Pareto teórico conocido en forma cerrada, diseñadas para validar algoritmos multiobjetivo ante frentes convexos (ZDT1), cóncavos/no convexos (ZDT2) y discontinuos (ZDT3).
 - **Hipervolumen ($HV$, Zitzler & Thiele, 1999):** Único indicador unario estándar estrictamente monótono respecto a la dominancia de Pareto; mide la medida de Lebesgue del espacio de objetivos dominado por el frente respecto a un punto de referencia peor admisible, sintetizando en una sola métrica convergencia y extensión.
-- **Spread ($\Delta$, Deb et al., 2002):** Mide la uniformidad de espaciado entre soluciones consecutivas en el frente aproximado (menor valor indica distribución más homogénea).
+- **Spread ($\Delta$, Deb et al., 2002):** Mide la uniformidad del reparto e incluye la distancia de los extremos del frente obtenido a los del frente óptimo. Como en el caso real esos extremos no se conocen, este trabajo **no usa $\Delta$**: informa de una métrica propia, la **irregularidad del espaciado** $I = \sum_{i=1}^{N-1} |d_i - \bar d| / ((N-1)\,\bar d)$, con $d_i$ la distancia euclídea entre soluciones consecutivas del frente ordenado por tiempo (`calcular_irregularidad_espaciado` en `src/core/metrics.py`). Vale 0 con espaciado uniforme y con menos de dos soluciones; no incluye los términos de los extremos y no normaliza los objetivos, de modo que domina el tiempo (en minutos). Solo describe el reparto del frente, no su calidad.
 - **Distancia Generacional Invertida ($IGD$, Coello Coello et al., 2007):** Mide la distancia media desde un conjunto denso de puntos de referencia sobre el frente teórico exacto hacia la solución más cercana obtenida por el algoritmo (solo aplicable en benchmarks con frente real conocido).
 - **Validación estadística no paramétrica:** Al comparar metaheurísticas estocásticas con distribuciones no necesariamente gaussianas sobre las mismas semillas independientes, se recomienda el test pareado de rangos con signo de Wilcoxon (1945) acompañado de estadísticas descriptivas robustas.
 
@@ -236,12 +236,13 @@ Los hiperparámetros de NSGA-II se fijaron de forma empírica y se contrastaron 
 
 ## 4. Líneas Base de Comparación (Baselines)
 
-La modalidad C5 exige comparar el algoritmo multiobjetivo propio frente a heurísticas simples y a los dos métodos clásicos de escalarización (**suma ponderada** y **$\varepsilon$-restricción**). Todos los métodos estocásticos se han diseñado para consumir exactamente el mismo presupuesto computacional de **20.100 evaluaciones**.
+La modalidad C5 exige comparar el algoritmo multiobjetivo propio frente a heurísticas simples y a los dos métodos clásicos de escalarización (**suma ponderada** y **$\varepsilon$-restricción**). Los tres métodos estocásticos consumen exactamente el mismo presupuesto que NSGA-II, **20.100 evaluaciones** de la función objetivo. La heurística voraz es una línea base constructiva determinista **no equiparada en presupuesto** (sección 4.1).
 
 ### 4.1. Heurística Voraz Multiobjetivo (Greedy)
 
 - **Procedimiento (`GreedyOrienteering`, `src/algorithms/greedy_algorithm.py`):** Para un presupuesto $B$, parte del hotel $h$ y en cada iteración selecciona el POI no visitado $v$ con mayor ratio beneficio/coste marginal $s_v / \max(1, t_{uv} + v_v)$ tal que el tiempo acumulado más el retorno al hotel no supere $B$. Barre $K_B = 29$ presupuestos entre 60 y 480 min ($\Delta t = 15$ min) y extrae el frente no dominado.
-- **Complejidad:** $O(K_B \cdot |P|^2)$ (aproximadamente 9 ms en ejecución). Es **estrictamente determinista** (desviación típica 0,0 entre semillas).
+- **Complejidad:** $O(K_B \cdot |P|^2)$. Es **estrictamente determinista** (desviación típica 0,0 entre semillas).
+- **Presupuesto medido (no equiparado):** 29 rutas construidas y evaluadas de forma incremental (~4 ms), frente a 20.100 evaluaciones de los métodos estocásticos. La puntuación y el tiempo de cada ruta se calculan a medida que se construye, sin pasar por `Individual.evaluate`; para ello hace 3.486 (Santa Catalina) y 3.165 (Lopesan) comprobaciones de factibilidad al insertar una parada y calcula 1.991 y 1.790 cocientes beneficio/coste. NSGA-II tarda unos 7 s. Por eso se presenta como referencia constructiva, no como competidor con el mismo presupuesto.
 
 ```text
 ALGORITMO Greedy(problem, paso=15)
@@ -283,7 +284,7 @@ ALGORITMO RandomSearch(problem, E=20100)
   $$\max\; F_{\text{WS}}(R, w) = \begin{cases} w \cdot \dfrac{S(R)}{S_{\max}} - (1 - w) \cdot \dfrac{T(R)}{T_{\max}}, & \text{si } T(R) \le T_{\max}, \\ -10^5 - 100 \cdot (T(R) - T_{\max}), & \text{en caso contrario.} \end{cases}$$
 - **Presupuesto equiparado:** Para cada peso ejecuta un GA elitista mono-objetivo con $N_{\text{sub}} = 30$ y $G_{\text{sub}} = 66$:
   $$\text{Evaluaciones totales} = 10 \text{ pesos} \times [30 + 30 \times 66] = 10 \times 2.010 = \mathbf{20.100}.$$
-- **Por qué obtiene el peor resultado ($HV \approx 6.840$ / $5.411$, $\Delta > 1{,}07$):** (1) Solo puede localizar puntos situados sobre la envoltura convexa del frente discreto; (2) cada corrida mono-objetivo colapsa hacia un único óptimo, aportando apenas entre 3 y 5 soluciones distintas entre las 10 ejecuciones y dejando grandes huecos sin cubrir.
+- **Por qué obtiene el peor resultado ($HV \approx 6.946$ / $5.292$, $I \approx 1{,}02$–$1{,}09$):** (1) Solo puede localizar puntos situados sobre la envoltura convexa del frente discreto; (2) cada corrida mono-objetivo colapsa hacia un único óptimo, aportando apenas entre 3 y 6 soluciones distintas entre las 10 ejecuciones y dejando grandes huecos sin cubrir.
 
 ### 4.4. Método de $\varepsilon$-Restricción ($\varepsilon$-Constraint GA)
 
@@ -315,10 +316,10 @@ ALGORITMO Escalarización_GA(problem, Parámetros_K, pop=30, gens=66)   // K = 1
 ## 5. Diseño Experimental y Resultados Estadísticos (15 Semillas)
 
 Siguiendo la metodología de la asignatura:
-1. **Mismo presupuesto computacional:** todos los algoritmos estocásticos (NSGA-II, Random Search, Weighted Sum y $\varepsilon$-Constraint) realizan exactamente **20.100 evaluaciones** por ejecución.
-2. **15 semillas independientes:** $\{42, 101, 203, 314, 456, 578, 619, 723, 831, 954, 1024, 1234, 2048, 3072, 4096\}$.
-3. **Métricas multiobjetivo:** Hipervolumen ($HV$, punto de referencia $(T_{\max}=480, S=0)$) y Spread ($\Delta$).
-4. **Contraste de hipótesis:** Test pareado bilateral de rangos con signo de Wilcoxon (`scipy.stats.wilcoxon`, $\alpha = 0{,}05$) comparando el hipervolumen de cada línea base frente a NSGA-II.
+1. **Mismo presupuesto computacional:** NSGA-II, Random Search, Weighted Sum y $\varepsilon$-Constraint realizan exactamente **20.100 evaluaciones** de la función objetivo por ejecución; la batería cuenta las llamadas y las guarda en la columna `evaluaciones` del CSV. Greedy no está equiparado (sección 4.1): 29 rutas construidas y evaluadas de forma incremental (~4 ms), frente a 20.100 evaluaciones de los métodos estocásticos. Como no pasa por `Individual.evaluate`, su columna `evaluaciones` vale 0, lo que no significa que no evalúe rutas.
+2. **15 semillas:** $\{42, 101, 203, 314, 456, 578, 619, 723, 831, 954, 1024, 1234, 2048, 3072, 4096\}$. La semilla es común a los cinco algoritmos en cada réplica, y `random` y NumPy se reinician con ella **justo antes de cada algoritmo** (`ejecutar_algoritmo` en `src/benchmarks/statistical_suite.py`). Cada par (algoritmo, semilla) es reproducible por separado y no depende del orden; `tests/test_statistical_suite.py` lo comprueba.
+3. **Métricas multiobjetivo:** Hipervolumen ($HV$, punto de referencia $(T_{\max}=480, S=0)$) e irregularidad del espaciado ($I$, sección 1.3).
+4. **Contraste de hipótesis:** Test pareado bilateral de rangos con signo de Wilcoxon (`scipy.stats.wilcoxon`, $\alpha = 0{,}05$) comparando el hipervolumen de cada línea base frente a NSGA-II. El JSON registra el método de cálculo de cada $p$-valor (`exacto` sin empates ni ceros; `aproximacion_normal` si los hay), el número de pares y de diferencias nulas. Si todas las diferencias son nulas se devuelve $p = 1$; si las muestras no son válidas (tamaños distintos, vacías, no finitas) se lanza `ValueError`. No hay retroceso silencioso a otro test.
 
 Los datos brutos y agregados residen en `output/<hotel>/resultados_estadisticos_semillas.csv`, `resumen_estadistico.json` y se visualizan en `output/<hotel>/boxplot_hipervolumen.png`.
 
@@ -326,41 +327,43 @@ Los datos brutos y agregados residen en `output/<hotel>/resultados_estadisticos_
 
 ### 5.1. Hotel Santa Catalina (Las Palmas)
 
-| Algoritmo | Presupuesto | Hipervolumen (Media ± Std) | Spread $\Delta$ (Media) | $p$-valor vs NSGA-II | Mejora de NSGA-II | ¿Significativo? |
+| Algoritmo | Presupuesto | Hipervolumen (Media ± Std) | $I$ (Media) | $p$-valor vs NSGA-II | Mejora de NSGA-II | ¿Significativo? |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **NSGA-II (Propio)** | **20.100** | **11.594,3 ± 24,5** | **0,428** | — (Referencia) | — | — |
-| Greedy | Determ. ($T_{\max}$) | 10.188,9 ± 0,0 | 0,275 | $6{,}4 \times 10^{-4}$ | +13,8 % | **Sí ($p < 0{,}001$)** |
-| Random Search | **20.100** | 10.050,3 ± 99,9 | 0,447 | $6{,}1 \times 10^{-5}$ | +15,4 % | **Sí ($p < 0{,}001$)** |
-| Epsilon-Constraint | **20.100** | 9.711,9 ± 254,0 | 0,307 | $6{,}1 \times 10^{-5}$ | +19,4 % | **Sí ($p < 0{,}001$)** |
-| Weighted Sum | **20.100** | 6.839,8 ± 490,3 | 1,076 | $6{,}1 \times 10^{-5}$ | +69,5 % | **Sí ($p < 0{,}001$)** |
+| Greedy | No equiparado (determ.) | 10.188,9 ± 0,0 | 0,275 | $6{,}4 \times 10^{-4}$ | +13,8 % | **Sí ($p < 0{,}001$)** |
+| Random Search | **20.100** | 10.045,0 ± 120,8 | 0,448 | $6{,}1 \times 10^{-5}$ | +15,4 % | **Sí ($p < 0{,}001$)** |
+| Epsilon-Constraint | **20.100** | 9.768,8 ± 327,4 | 0,324 | $6{,}1 \times 10^{-5}$ | +18,7 % | **Sí ($p < 0{,}001$)** |
+| Weighted Sum | **20.100** | 6.945,7 ± 587,1 | 1,020 | $6{,}1 \times 10^{-5}$ | +66,9 % | **Sí ($p < 0{,}001$)** |
 
 ### 5.2. Hotel Lopesan Villa del Conde (Meloneras)
 
-| Algoritmo | Presupuesto | Hipervolumen (Media ± Std) | Spread $\Delta$ (Media) | $p$-valor vs NSGA-II | Mejora de NSGA-II | ¿Significativo? |
+| Algoritmo | Presupuesto | Hipervolumen (Media ± Std) | $I$ (Media) | $p$-valor vs NSGA-II | Mejora de NSGA-II | ¿Significativo? |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **NSGA-II (Propio)** | **20.100** | **10.013,1 ± 64,4** | **0,597** | — (Referencia) | — | — |
-| Greedy | Determ. ($T_{\max}$) | 9.095,0 ± 0,0 | 0,346 | $6{,}1 \times 10^{-5}$ | +10,1 % | **Sí ($p < 0{,}001$)** |
-| Random Search | **20.100** | 8.694,5 ± 90,4 | 0,632 | $6{,}1 \times 10^{-5}$ | +15,2 % | **Sí ($p < 0{,}001$)** |
-| Epsilon-Constraint | **20.100** | 8.389,8 ± 286,4 | 0,332 | $6{,}1 \times 10^{-5}$ | +19,3 % | **Sí ($p < 0{,}001$)** |
-| Weighted Sum | **20.100** | 5.411,4 ± 726,3 | 1,091 | $6{,}1 \times 10^{-5}$ | +85,0 % | **Sí ($p < 0{,}001$)** |
+| Greedy | No equiparado (determ.) | 9.095,0 ± 0,0 | 0,346 | $6{,}1 \times 10^{-5}$ | +10,1 % | **Sí ($p < 0{,}001$)** |
+| Random Search | **20.100** | 8.690,2 ± 151,4 | 0,612 | $6{,}1 \times 10^{-5}$ | +15,2 % | **Sí ($p < 0{,}001$)** |
+| Epsilon-Constraint | **20.100** | 8.309,4 ± 327,5 | 0,341 | $6{,}1 \times 10^{-5}$ | +20,5 % | **Sí ($p < 0{,}001$)** |
+| Weighted Sum | **20.100** | 5.292,4 ± 769,0 | 1,091 | $6{,}1 \times 10^{-5}$ | +89,2 % | **Sí ($p < 0{,}001$)** |
 
 ### 5.3. Discusión de los Resultados
 
 - **Superioridad estadística de NSGA-II:** En ambos hoteles NSGA-II supera de forma estadísticamente significativa ($p < 0{,}001$) a las cuatro líneas base y **gana en el 100 % de las semillas evaluadas (15 de 15 pares en todos los cruces)**, ya que incluso su peor ejecución (11.524,5 en Santa Catalina y 9.857,0 en Lopesan) supera al máximo de cualquiera de los cuatro competidores. El valor $6{,}1 \times 10^{-5}$ ($= 2 / 2^{15}$) es el $p$-valor mínimo posible del test exacto bilateral de Wilcoxon con $N = 15$ pares sin empates; frente a Greedy en Santa Catalina, al repetirse el mismo frente en algunas semillas (11.608,62 en cuatro semillas y 11.609,79 en dos) con Greedy constante (10.188,89), las diferencias presentan empates y SciPy aplica la aproximación normal con corrección por empates ($p = 6{,}4 \times 10^{-4}$).
-- **Comparativa crítica entre $\varepsilon$-Restricción y Suma Ponderada:** El experimento confirma empíricamente la teoría de escalarización: $\varepsilon$-Constraint logra un **+42,0 % más de hipervolumen que Weighted Sum en Santa Catalina** (9.711,9 frente a 6.839,8) y un **+55,0 % en Lopesan** (8.389,8 frente a 5.411,4), además de reducir drásticamente el Spread de $\Delta \approx 1{,}08$ a $\Delta = 0{,}307$–$0{,}332$. Esto ocurre porque fijar cotas temporales equiespaciadas $\varepsilon_k \in [60, 480]$ permite capturar soluciones en zonas no convexas distribuidas uniformemente a lo largo del eje del tiempo. Sin embargo, al fragmentar el presupuesto de 20.100 evaluaciones en 10 búsquedas aisladas de apenas 2.010 evaluaciones, $\varepsilon$-Constraint produce como máximo 10 puntos y converge peor en cada tramo que NSGA-II (+19,4 % y +19,3 % a favor de NSGA-II).
-- **Por qué $\varepsilon$-Restricción queda por debajo de Greedy y Random Search:** Aunque $\varepsilon$-Constraint supera holgadamente a Weighted Sum, su hipervolumen es inferior al de la heurística voraz y al de la búsqueda aleatoria en los dos hoteles (9.711,9 frente a 10.188,9 y 10.050,3 en Santa Catalina; 8.389,8 frente a 9.095,0 y 8.694,5 en Lopesan). La razón es estructural: al emplear 10 cotas temporales, su frente contiene como mucho 10 puntos, mientras que la heurística voraz prueba 29 presupuestos y Random Search conserva todas las soluciones no dominadas halladas entre sus 20.100 muestras. Dado que el hipervolumen de un frente escalonado crece con el número de escalones efectivos, un frente con tan pocos puntos queda penalizado frente a otro más denso aunque cada solución individual sea buena.
+- **Comparativa crítica entre $\varepsilon$-Restricción y Suma Ponderada:** El experimento confirma empíricamente la teoría de escalarización: $\varepsilon$-Constraint logra un **+40,6 % más de hipervolumen que Weighted Sum en Santa Catalina** (9.768,8 frente a 6.945,7) y un **+57,0 % en Lopesan** (8.309,4 frente a 5.292,4), además de reducir la irregularidad del espaciado de $I \approx 1{,}02$–$1{,}09$ a $I = 0{,}324$–$0{,}341$. Esto ocurre porque fijar cotas temporales equiespaciadas $\varepsilon_k \in [60, 480]$ permite capturar soluciones en zonas no convexas distribuidas uniformemente a lo largo del eje del tiempo. Sin embargo, al fragmentar el presupuesto de 20.100 evaluaciones en 10 búsquedas aisladas de apenas 2.010 evaluaciones, $\varepsilon$-Constraint produce como máximo 10 puntos y converge peor en cada tramo que NSGA-II (+18,7 % y +20,5 % a favor de NSGA-II).
+- **Por qué $\varepsilon$-Restricción queda por debajo de Greedy y Random Search:** Aunque $\varepsilon$-Constraint supera holgadamente a Weighted Sum, su hipervolumen es inferior al de la heurística voraz y al de la búsqueda aleatoria en los dos hoteles (9.768,8 frente a 10.188,9 y 10.045,0 en Santa Catalina; 8.309,4 frente a 9.095,0 y 8.690,2 en Lopesan). La razón es estructural: al emplear 10 cotas temporales, su frente contiene como mucho 10 puntos, mientras que la heurística voraz prueba 29 presupuestos y Random Search conserva todas las soluciones no dominadas halladas entre sus 20.100 muestras. Dado que el hipervolumen de un frente escalonado crece con el número de escalones efectivos, un frente con tan pocos puntos queda penalizado frente a otro más denso aunque cada solución individual sea buena. La comparación con Random Search es con el mismo presupuesto; con Greedy, no.
 - **Consistencia entre semillas:** La desviación típica de NSGA-II es de solo 24,5 unidades en Santa Catalina (0,2 % de la media) y 64,4 unidades en Lopesan (0,6 %).
 - **Efecto geográfico del hotel:** Desde Lopesan (sur), el hipervolumen medio de NSGA-II cae un 13,6 % respecto a Santa Catalina (10.013,1 frente a 11.594,3) por el mayor tiempo de traslado por la autopista GC-1 hasta los atractivos del norte y la cumbre.
 
 ---
 
-## 6. Validación Analítica en Benchmarks Estándar: Familia ZDT (ZDT1, ZDT2 y ZDT3)
+## 6. Pruebas del núcleo y contraste en la familia ZDT (ZDT1, ZDT2 y ZDT3)
 
-Para validar la corrección matemática del motor de NSGA-II (ordenamiento no dominado rápido, distancia de aglomeración y selección por torneo aglomerado) sobre frentes de Pareto teóricos conocidos con distintas geometrías y sin interferencia de la matriz de Gran Canaria, se implementaron tres problemas canónicos bi-objetivo de la familia **ZDT** (Zitzler, Deb & Thiele, 2000) con $m = 30$ variables continuas $x_i \in [0, 1]$ (`src/benchmarks/zdt.py`).
+El núcleo del NSGA-II de rutas (`NSGA2Orienteering`: dominancia de Deb con restricciones, ordenación no dominada, distancia de aglomeración, torneo binario y selección ambiental elitista) se comprueba con pruebas unitarias sobre casos pequeños calculados a mano en `tests/test_nsga2_core.py`.
 
-En todos ellos $f_1(x) = x_1$, $g(x) = 1 + \frac{9}{m - 1} \sum_{i=2}^{m} x_i$, $f_2(x) = g(x) \cdot h(f_1, g)$ y el frente teórico exacto corresponde a $g(x) = 1$:
+Como contraste del esquema algorítmico, `src/benchmarks/zdt.py` contiene una **implementación continua independiente** de NSGA-II (no comparte código con `NSGA2Orienteering`) aplicada a tres problemas bi-objetivo de la familia **ZDT** (Zitzler, Deb & Thiele, 2000) con $m = 30$ variables continuas $x_i \in [0, 1]$. Sus resultados no validan directamente el algoritmo de rutas.
 
-| Problema | Geometría del Frente | Función $h(f_1, g)$ | Soluciones $F_1$ | $IGD$ (vs 500 pts teóricos) |
+En todos ellos $f_1(x) = x_1$, $g(x) = 1 + \frac{9}{m - 1} \sum_{i=2}^{m} x_i$, $f_2(x) = g(x) \cdot h(f_1, g)$ y el frente óptimo corresponde a $g(x) = 1$. El IGD se calcula frente a 500 puntos de referencia: exactos en ZDT1 y ZDT2; en ZDT3, aproximados (puntos no dominados de una rejilla de 5.000 valores de $f_1$, submuestreados a 500, con un error de discretización del orden de $10^{-4}$). Los valores son de **una sola ejecución con semilla 42**, no medias:
+
+| Problema | Geometría del Frente | Función $h(f_1, g)$ | Soluciones $F_1$ | $IGD$ (vs 500 pts de referencia) |
 |---|---|---|:---:|:---:|
 | **ZDT1** | **Convexo continuo** | $1 - \sqrt{f_1 / g}$ | 100 | **0,0210** |
 | **ZDT2** | **Cóncavo (no convexo)** | $1 - (f_1 / g)^2$ | 100 | **0,0547** |
@@ -371,14 +374,14 @@ En todos ellos $f_1(x) = x_1$, $g(x) = 1 + \frac{9}{m - 1} \sum_{i=2}^{m} x_i$, 
 - **Mutación:** Mutación polinomial con $\eta_m = 20{,}0$ y probabilidad por variable $p_m = 1/m = 1/30$.
 - **Selección y ejecución:** Torneo binario aglomerado (*Crowded Tournament Selection*, Deb et al., 2002), población $N = 100$, $G = 250$ generaciones y semilla fija (`seed = 42`).
 
-### 6.2. Resultados de Convergencia ($IGD$)
+### 6.2. Resultados ($IGD$, una ejecución)
 
 Como se observa en [`output/validacion_zdt1.png`](../output/validacion_zdt1.png) y en la comparativa completa [`output/validacion_zdt_familia.png`](../output/validacion_zdt_familia.png):
 - En **ZDT1**, las 100 soluciones cubren uniformemente todo el espectro $f_1 \in [0, 1]$ sobre la curva convexa teórica con **$IGD = 0{,}0210$**.
-- En **ZDT2**, pese a la concavidad del frente (donde la suma ponderada lineal colapsaría a los extremos), NSGA-II distribuye las 100 soluciones a lo largo de la curva cóncava $f_2 = 1 - f_1^2$ con **$IGD = 0{,}0547$**.
+- En **ZDT2**, pese a la concavidad del frente (donde la suma ponderada lineal colapsaría a los extremos), NSGA-II distribuye las 100 soluciones a lo largo de la curva cóncava $f_2 = 1 - f_1^2$ con **$IGD = 0{,}0547$**, aunque quedan algo por encima del frente: con 250 generaciones la convergencia no es completa.
 - En **ZDT3**, el algoritmo identifica simultáneamente las 5 regiones inconexas del frente discontinuo con **$IGD = 0{,}0127$**.
 
-Esto demuestra de forma empírica y matemática que los mecanismos centrales de dominancia y preservación de diversidad de la implementación propia funcionan correctamente en frentes convexos, cóncavos y discontinuos.
+Esto indica que el esquema de dominancia y preservación de diversidad, tal como se implementa en la versión continua, se comporta como se espera en frentes convexos, cóncavos y discontinuos. No es una prueba de convergencia exacta ni sustituye a las pruebas unitarias del algoritmo de rutas.
 
 ---
 
@@ -399,15 +402,17 @@ Se emplearon asistentes de IA (Antigravity de Google DeepMind y Claude Code de A
 
 ### 7.2. Valoración Crítica y Errores Detectados en los Asistentes de IA
 
-El uso de IA aceleró la refactorización, la creación de scripts de prueba y la redacción estructurada, pero **no fue fiable sin verificación directa contra el código y las ejecuciones reales**. Concretamente, el equipo detectó y corrigió cinco errores relevantes producidos por los asistentes:
+El uso de IA aceleró la refactorización, la creación de scripts de prueba y la redacción estructurada, pero **no fue fiable sin verificación directa contra el código y las ejecuciones reales**. Concretamente, el equipo detectó y corrigió los siguientes errores relevantes producidos por los asistentes:
 
 | Episodio | Error cometido / detectado en la IA | Cómo se detectó y se corrigió |
 |---|---|---|
 | **1. Torneo binario en ZDT1** | En una primera versión del benchmark ZDT1 generada con apoyo de IA, la selección por torneo comparaba solo por rango de dominancia e ignoraba el desempate por distancia de aglomeración (*crowding distance*), acumulando las soluciones en la zona izquierda ($IGD = 0{,}1020$). | Al contrastar el gráfico contra la curva teórica en $f_1 \in [0{,}64; 1{,}0]$ y auditar el código frente a Deb et al. (2002), se corrigió `_tournament_selection` para desempatar por mayor `crowding_distance`, logrando cobertura completa e $IGD = 0{,}0210$. |
 | **2. Presupuesto desigual en Weighted Sum** | Versiones iniciales de la línea base de suma ponderada realizaban 11.070 o 20.000 evaluaciones frente a las 20.100 de NSGA-II, invalidando la comparación justa exigida por la rúbrica. | Mediante contaje analítico explícito de evaluaciones por generación ($N + N \cdot G$), se ajustó el bucle a $10 \times 30 \times (1 + 66) = 20.100$ evaluaciones exactas. |
-| **3. Test estadístico inadecuado** | La primera versión de `metrics.py` usaba `scipy.stats.ranksums` (test para muestras independientes) en lugar de un test pareado sobre las mismas 15 semillas. | Se identificó el fallo metodológico al revisar las pruebas pareadas y se migró a `scipy.stats.wilcoxon` (test bilateral de rangos con signo). |
+| **3. Test estadístico inadecuado** | La primera versión de `metrics.py` usaba `scipy.stats.ranksums` (test para muestras independientes) en lugar de un test pareado sobre las mismas 15 semillas. | Se identificó el fallo metodológico al revisar las pruebas pareadas y se migró a `scipy.stats.wilcoxon` (test bilateral de rangos con signo). Una auditoría posterior eliminó además el retroceso silencioso a `ranksums` si el test pareado fallaba: ahora se validan las muestras y se registra el método de cálculo. |
 | **4. Afirmaciones inexactas en un borrador de memoria** | Al redactar una versión previa de este documento, el asistente afirmó detalles no fieles al código: longitudes $2 \le k \le 30$ (cuando el cruce recorta a 12 y los frentes tienen 1–7 paradas), inicialización viable en 150–350 min (cuando el código muestrea 3–7 POIs sin mirar el tiempo, superando las 8 h el 77 % inicial), y $p_c = 0{,}9$ en ZDT1 (cuando SBX se aplica al par cruzando variables con probabilidad 0,5). | Una auditoría línea por línea contrastando cada frase y número contra el código fuente y pruebas directas permitió corregir todas las discrepancias antes de la entrega. |
 | **5. Conflicto silencioso entre restricciones** | La primera implementación de `_repair_chromosome` ignoraba silenciosamente `mandatory_node` si también figuraba en `forbidden_nodes`. | Tras la revisión en equipo, se aplicó el principio *Fail Fast* añadiendo validación explícita (`ValueError`) en `OrienteeringProblem.__post_init__` y cubriéndolo con `tests/test_constraints.py`. |
+| **6. Protocolo de semillas** | La batería fijaba la semilla una vez por réplica y los algoritmos posteriores a NSGA-II heredaban el estado del generador, así que su resultado dependía del orden de ejecución. | Auditoría del código; se reinicia la semilla antes de cada algoritmo, se añaden pruebas de reproducción aislada y se regeneran los resultados de Random Search, Weighted Sum y $\varepsilon$-Constraint (NSGA-II y Greedy no cambian). |
+| **7. Métrica de espaciado mal nombrada** | Se presentaba como el *spread* $\Delta$ de Deb una medida que no incluye los términos de los extremos. | Se renombra como irregularidad del espaciado y se documentan su fórmula y sus límites. |
 
 ---
 

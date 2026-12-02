@@ -15,7 +15,7 @@ Se han usado asistentes de IA como herramienta de trabajo, siempre con revisión
 Área & Uso \\
 \midrule
 Datos & Corrección y mejora del cuaderno de la matriz de tiempos: componente fuertemente conexa, comprobación de coordenadas, penalización por curvas, calibración con Google Maps e incorporación de los hoteles. Propuesta inicial de puntuaciones y tiempos de visita, revisada por el equipo. \\
-Algoritmos & Refactorización modular del código, reparación del cromosoma para las preferencias, línea base de $\varepsilon$-restricción, validación ZDT y pruebas unitarias. \\
+Algoritmos & Refactorización modular del código, reparación del cromosoma para las preferencias, línea base de $\varepsilon$-restricción, implementación continua para ZDT y pruebas unitarias. \\
 Revisión & Auditoría del código y de la memoria frente a las ejecuciones: presupuestos de evaluación, test estadístico, reproducibilidad y coherencia de cada cifra. \\
 Visualización & Scripts de mapas, figuras, caminos por carretera y la herramienta interactiva de apoyo a la decisión. \\
 Investigación y redacción & Búsqueda y verificación de referencias para el estado del arte, contraste de las pautas de la asignatura y borradores de la memoria. \\
@@ -50,7 +50,9 @@ Episodio & Error & Detección y corrección \\
 Tiempo en la montaña & El asistente calificó de anómalo el tiempo de 108 min entre la Presa de las Niñas y el Roque Nublo, juzgando por la distancia en línea recta. & El equipo lo comprobó en Google Maps (2 h 10 min): la carretera de montaña es lenta y el tiempo de la matriz era razonable. \\
 Torneo en ZDT1 & La selección ignoraba el desempate por aglomeración y las soluciones se acumulaban en una zona (IGD 0,1020). & Comparando el gráfico con el frente teórico y el código con \citet{deb2002}; IGD final 0,0210. \\
 Presupuestos & Versiones de la suma ponderada con 11.070 o 20.000 evaluaciones frente a 20.100. & Contando las evaluaciones durante la ejecución; ajuste a $10 \times 30 \times (1+66)$. \\
-Test estadístico & Se usaba el test de suma de rangos para muestras independientes. & Cambio al test pareado de Wilcoxon, adecuado para semillas compartidas. \\
+Test estadístico & Se usaba el test de suma de rangos para muestras independientes, y el código volvía a él en silencio si el test pareado fallaba. & Cambio al test pareado de Wilcoxon, adecuado para semillas compartidas; sin retroceso a otro test, con validación de las muestras y registro del método de cálculo de cada $p$-valor. \\
+Protocolo de semillas & La batería fijaba la semilla una vez por réplica y los algoritmos posteriores a NSGA-II heredaban el estado del generador, de modo que su resultado dependía del orden. & Reinicio de la semilla antes de cada algoritmo y pruebas de reproducción aislada; se regeneraron los resultados de la búsqueda aleatoria y de los métodos de escalarización. \\
+Métrica de espaciado & La memoria llamaba \emph{spread} $\Delta$ de Deb a una medida que no incluye los términos de los extremos. & Se renombra como irregularidad del espaciado y se documenta su fórmula y sus límites. \\
 Afirmaciones de la memoria & Un borrador describía longitudes de ruta, inicialización y probabilidades distintas de las del código. & Auditoría frase a frase contra el código y ejecuciones de comprobación. \\
 Preferencias en conflicto & La reparación ignoraba en silencio una visita obligatoria prohibida. & Validación con error al construir el problema y prueba unitaria. \\
 \bottomrule

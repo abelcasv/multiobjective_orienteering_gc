@@ -83,7 +83,7 @@ Presupuesto & 20.100 & $N + N \cdot G = 100 + 100 \cdot 200$ evaluaciones. \\
 \subsection{Líneas base}
 \label{sec:lineas_base}
 
-Para saber si NSGA-II aporta algo, se compara con cuatro métodos. Los estocásticos consumen exactamente el mismo presupuesto de 20.100 evaluaciones.
+Para saber si NSGA-II aporta algo, se compara con cuatro métodos. Los tres estocásticos consumen exactamente el mismo presupuesto que NSGA-II, 20.100 evaluaciones de la función objetivo. La heurística voraz es un método constructivo determinista y no está equiparada en presupuesto: 29 rutas construidas y evaluadas de forma incremental, frente a 20.100 evaluaciones (sección~\ref{sec:experimentacion}).
 
 \paragraph{Heurística voraz.} Para un presupuesto $B$, parte del hotel y añade en cada paso el POI no visitado $j$ con mayor cociente $s_j / \max(1,\ t_{uj} + v_j)$, siendo $u$ la última parada, siempre que el tiempo acumulado más la vuelta al hotel no supere $B$. Se repite para 29 presupuestos, de 60 a 480 min cada 15 min, y se devuelven las rutas no dominadas. Es determinista y cuesta $O(K_B |P|^2)$ con $K_B = 29$.
 

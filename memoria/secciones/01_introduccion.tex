@@ -11,8 +11,8 @@ Además, no existe una única ruta óptima. Una ruta corta deja tiempo libre per
 \begin{enumerate}
   \item Construir un caso de estudio con datos reales: una matriz de tiempos de conducción obtenida de la red viaria de OpenStreetMap y calibrada con Google Maps, para dos hoteles situados en el norte y en el sur de la isla.
   \item Formular el problema matemáticamente y clasificarlo.
-  \item Implementar NSGA-II adaptado a rutas de longitud variable y validarlo en problemas de prueba con frente conocido (ZDT1, ZDT2 y ZDT3).
-  \item Compararlo, con el mismo presupuesto de evaluaciones y varias semillas, con una heurística voraz, una búsqueda aleatoria y los métodos de suma ponderada y $\varepsilon$-restricción, con contraste estadístico.
+  \item Implementar NSGA-II adaptado a rutas de longitud variable, comprobar su núcleo con pruebas unitarias y contrastar una implementación continua del mismo esquema en problemas de prueba con frente conocido (ZDT1, ZDT2 y ZDT3).
+  \item Compararlo, con varias semillas y contraste estadístico, con una búsqueda aleatoria y los métodos de suma ponderada y $\varepsilon$-restricción, con el mismo presupuesto de evaluaciones, y con una heurística voraz determinista como referencia constructiva.
   \item Analizar el frente para ayudar a decidir: extraer rutas recomendadas, admitir preferencias del turista y estudiar la sensibilidad de las soluciones a los datos.
 \end{enumerate}
 

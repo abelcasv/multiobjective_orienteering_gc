@@ -36,7 +36,7 @@ multiobjective_orienteering_gc/
 │   │   ├── sensibilidad.csv                   # Frente por variante de visitas y puntuaciones
 │   │   └── sensibilidad_pois.csv              # Frecuencia de cada POI en el frente por variante
 │   ├── figuras/                               # Figuras para la memoria (scripts/make_figures.py)
-│   ├── validacion_zdt1.png                    # Validación analítica de NSGA-II en ZDT1
+│   ├── validacion_zdt1.png                    # NSGA-II continuo (zdt.py) en ZDT1, una ejecución
 │   └── validacion_zdt_familia.png             # Comparativa en familia ZDT (ZDT1, ZDT2 y ZDT3)
 ├── docs/
 │   ├── estado_del_arte.md                     # Estado del arte del OP, TTDP y rutas turísticas
@@ -55,7 +55,7 @@ multiobjective_orienteering_gc/
 ├── src/                                       # Código fuente modular
 │   ├── core/                                  # Modelos y métricas compartidas
 │   │   ├── problem.py                         # OrienteeringProblem, Individual, GAConfig
-│   │   └── metrics.py                         # Hipervolumen, Spread y Test de Wilcoxon
+│   │   └── metrics.py                         # Hipervolumen, irregularidad del espaciado y test de Wilcoxon
 │   ├── algorithms/                            # Algoritmos de optimización
 │   │   ├── genetic_algorithm.py               # NSGA-II con dominancia de Deb (2002)
 │   │   ├── greedy_algorithm.py                # Heurística Voraz (Baseline)
@@ -63,7 +63,7 @@ multiobjective_orienteering_gc/
 │   │   ├── weighted_sum.py                    # Suma Ponderada / Escalarización (Baseline)
 │   │   └── epsilon_constraint.py              # Método ε-restricción (Baseline)
 │   ├── benchmarks/                            # Suite experimental exigida por rúbrica C5
-│   │   ├── zdt.py                             # Validación matemática en benchmarks ZDT1, ZDT2 y ZDT3
+│   │   ├── zdt.py                             # NSGA-II continuo independiente para ZDT1, ZDT2 y ZDT3
 │   │   └── statistical_suite.py               # Batería con 15 semillas + Test de Wilcoxon
 │   ├── pipeline.py                            # Orquestación del caso de Gran Canaria (por escenario)
 │   ├── planificador.py                        # optimizar_ruta: categorías, descartes y visita obligatoria
@@ -89,7 +89,7 @@ multiobjective_orienteering_gc/
 ### Miembro 2: Optimization / AI Engineer
 - **Algoritmo propio NSGA-II:** Cromosomas de longitud variable, selección por torneo de Deb con manejo de restricciones, operadores genéticos específicos, reparación para restricciones duras y ordenamiento no dominado rápido ($O(M N^2)$).
 - **Líneas base de comparación:** Heurística voraz (Greedy), búsqueda aleatoria (Random Search), suma ponderada (Weighted Sum GA) y $\varepsilon$-restricción ($\varepsilon$-Constraint GA).
-- **Validación matemática:** Demostración de convergencia en benchmarks continuos ZDT1 ($IGD = 0.0210$), ZDT2 ($IGD = 0.0547$) y ZDT3 ($IGD = 0.0127$).
+- **Pruebas y contraste en ZDT:** Pruebas unitarias del núcleo del NSGA-II de rutas (`tests/test_nsga2_core.py`) y una implementación continua independiente de NSGA-II ejecutada una vez (semilla 42) en ZDT1 ($IGD = 0.0210$), ZDT2 ($IGD = 0.0547$) y ZDT3 ($IGD = 0.0127$).
 - **Experimentación rigurosa:** Batería con 15 semillas independientes y test de Wilcoxon ($p < 0.001$).
 
 ---
@@ -98,34 +98,38 @@ multiobjective_orienteering_gc/
 
 ### 1. Batería Estadística (15 Semillas Independientes)
 
-Todos los métodos estocásticos se comparan con el mismo presupuesto de **20.100 evaluaciones** de la función objetivo por corrida (NSGA-II: 100 + 200×100; Random Search: 20.100; Weighted Sum y $\varepsilon$-Constraint: 10 subproblemas × 30 × (1 + 66)). Greedy es determinista. La comparación usa el test pareado de rangos con signo de Wilcoxon (`scipy.stats.wilcoxon`, bilateral) sobre el hipervolumen ($T_{\max} = 480$ min).
+NSGA-II y los tres métodos estocásticos se comparan con el mismo presupuesto de **20.100 evaluaciones** de la función objetivo por corrida (NSGA-II: 100 + 200×100; Random Search: 20.100; Weighted Sum y $\varepsilon$-Constraint: 10 subproblemas × 30 × (1 + 66)); la batería cuenta las llamadas y las guarda en la columna `evaluaciones` del CSV. **Greedy es una línea base constructiva determinista que no está equiparada en presupuesto**: 29 rutas construidas y evaluadas de forma incremental (~4 ms), frente a 20.100 evaluaciones de los métodos estocásticos. Calcula la puntuación y el tiempo de cada ruta a medida que la construye, sin pasar por `Individual.evaluate`; por eso su columna `evaluaciones` del CSV, que solo cuenta esas llamadas, vale 0.
+
+En cada réplica la semilla es común a los cinco algoritmos y `random` y NumPy se reinician con ella **antes de cada algoritmo**, así que cada par (algoritmo, semilla) se reproduce por separado y no depende del orden de ejecución. La comparación usa el test pareado de rangos con signo de Wilcoxon (`scipy.stats.wilcoxon`, bilateral) sobre el hipervolumen ($T_{\max} = 480$ min); el JSON registra el método de cálculo de cada $p$-valor (exacto o aproximación normal si hay empates) y no hay retroceso a otro test.
+
+La columna $I$ es la **irregularidad del espaciado**, una métrica propia y no el *spread* $\Delta$ de Deb et al. (2002): $I = \sum_i |d_i - \bar d| / ((N-1)\,\bar d)$, con $d_i$ la distancia euclídea entre soluciones consecutivas del frente ordenado por tiempo. No incluye los términos de los extremos, no normaliza los objetivos (domina el tiempo, en minutos) y vale 0 con menos de dos soluciones. Solo describe el reparto del frente; no mide calidad.
 
 **Hotel Santa Catalina (Las Palmas)**
 
-| Algoritmo | Hipervolumen (Media ± Std) | Spread $\Delta$ (Media) | p-valor vs NSGA-II | Mejora de NSGA-II |
+| Algoritmo | Hipervolumen (Media ± Std) | $I$ (Media) | p-valor vs NSGA-II | Mejora de NSGA-II |
 | :--- | :---: | :---: | :---: | :---: |
 | **NSGA-II (Propio)** | **11.594,3 ± 24,5** | 0,428 | — | — |
-| Greedy | 10.188,9 ± 0,0 | 0,275 | $6{,}4 \times 10^{-4}$ | +13,8 % |
-| Random Search | 10.050,3 ± 99,9 | 0,447 | $6{,}1 \times 10^{-5}$ | +15,4 % |
-| Epsilon-Constraint GA | 9.711,9 ± 254,0 | 0,307 | $6{,}1 \times 10^{-5}$ | +19,4 % |
-| Weighted Sum GA | 6.839,8 ± 490,3 | 1,076 | $6{,}1 \times 10^{-5}$ | +69,5 % |
+| Greedy (sin presupuesto equiparado) | 10.188,9 ± 0,0 | 0,275 | $6{,}4 \times 10^{-4}$ | +13,8 % |
+| Random Search | 10.045,0 ± 120,8 | 0,448 | $6{,}1 \times 10^{-5}$ | +15,4 % |
+| Epsilon-Constraint GA | 9.768,8 ± 327,4 | 0,324 | $6{,}1 \times 10^{-5}$ | +18,7 % |
+| Weighted Sum GA | 6.945,7 ± 587,1 | 1,020 | $6{,}1 \times 10^{-5}$ | +66,9 % |
 
 **Hotel Lopesan Villa del Conde**
 
-| Algoritmo | Hipervolumen (Media ± Std) | Spread $\Delta$ (Media) | p-valor vs NSGA-II | Mejora de NSGA-II |
+| Algoritmo | Hipervolumen (Media ± Std) | $I$ (Media) | p-valor vs NSGA-II | Mejora de NSGA-II |
 | :--- | :---: | :---: | :---: | :---: |
 | **NSGA-II (Propio)** | **10.013,1 ± 64,4** | 0,597 | — | — |
-| Greedy | 9.095,0 ± 0,0 | 0,346 | $6{,}1 \times 10^{-5}$ | +10,1 % |
-| Random Search | 8.694,5 ± 90,4 | 0,632 | $6{,}1 \times 10^{-5}$ | +15,2 % |
-| Epsilon-Constraint GA | 8.389,8 ± 286,4 | 0,332 | $6{,}1 \times 10^{-5}$ | +19,3 % |
-| Weighted Sum GA | 5.411,4 ± 726,3 | 1,091 | $6{,}1 \times 10^{-5}$ | +85,0 % |
+| Greedy (sin presupuesto equiparado) | 9.095,0 ± 0,0 | 0,346 | $6{,}1 \times 10^{-5}$ | +10,1 % |
+| Random Search | 8.690,2 ± 151,4 | 0,612 | $6{,}1 \times 10^{-5}$ | +15,2 % |
+| Epsilon-Constraint GA | 8.309,4 ± 327,5 | 0,341 | $6{,}1 \times 10^{-5}$ | +20,5 % |
+| Weighted Sum GA | 5.292,4 ± 769,0 | 1,091 | $6{,}1 \times 10^{-5}$ | +89,2 % |
 
-> **Conclusión estadística:** en ambos escenarios NSGA-II obtiene un hipervolumen mayor que los cuatro baselines con diferencias significativas ($p < 0{,}001$), ganando en las 15 semillas evaluadas. $\varepsilon$-Constraint supera ampliamente a la suma ponderada (+42 % y +55 %) al poder cubrir cotas temporales en zonas no convexas, pero queda limitado a un máximo de 10 puntos discretos frente al frente continuo generado por NSGA-II.
+> **Conclusión estadística:** en ambos escenarios NSGA-II obtiene un hipervolumen mayor que los cuatro baselines con diferencias significativas ($p < 0{,}001$), ganando en las 15 semillas evaluadas. $\varepsilon$-Constraint supera ampliamente a la suma ponderada (+41 % y +57 %) al poder cubrir cotas temporales en zonas no convexas, pero queda limitado a un máximo de 10 puntos discretos frente al frente continuo generado por NSGA-II.
 
-### 2. Validación Analítica en Benchmarks ZDT1, ZDT2 y ZDT3
-* Implementación de NSGA-II validada formalmente sobre tres benchmarks canónicos continuos de la familia ZDT (Zitzler, Deb & Thiele, 2000): **ZDT1** (frente convexo), **ZDT2** (frente cóncavo) y **ZDT3** (frente discontinuo en 5 tramos).
-* Incorpora *Crowded Tournament Selection*, SBX y mutación polinomial con semilla reproducible (`seed=42`).
-* **Inverted Generational Distance (IGD):** **0.0210** (ZDT1), **0.0547** (ZDT2) y **0.0127** (ZDT3), demostrando convergencia visual y numérica exacta a lo largo de las tres geometrías de frente (`output/validacion_zdt_familia.png`).
+### 2. Pruebas del núcleo y contraste en ZDT1, ZDT2 y ZDT3
+* El núcleo del NSGA-II de rutas (dominancia de Deb con restricciones, ordenación no dominada, aglomeración, torneo y selección elitista) se comprueba con pruebas unitarias en `tests/test_nsga2_core.py`.
+* `src/benchmarks/zdt.py` es una **implementación continua independiente** de NSGA-II (SBX, mutación polinomial y torneo aglomerado) que no comparte código con `NSGA2Orienteering`. Se ejecuta **una sola vez, con semilla 42**, en ZDT1 (frente convexo), ZDT2 (no convexo) y ZDT3 (discontinuo en 5 tramos) (Zitzler, Deb & Thiele, 2000).
+* **IGD** frente a 500 puntos del frente de referencia: **0.0210** (ZDT1), **0.0547** (ZDT2) y **0.0127** (ZDT3) (`output/validacion_zdt_familia.png`). El frente de referencia es exacto en ZDT1 y ZDT2 y aproximado en ZDT3 (puntos no dominados de una rejilla de 5.000 valores, error del orden de 1e-4). En ZDT2 la convergencia no es completa con 250 generaciones. Es un contraste del esquema algorítmico, no una prueba de convergencia exacta ni una validación directa del algoritmo de rutas.
 
 ---
 
@@ -146,7 +150,7 @@ python scripts/build_road_paths.py
 python scripts/make_maps.py
 python scripts/make_figures.py
 
-# 4. Validación analítica ZDT1
+# 4. Contraste de la implementación continua de NSGA-II en ZDT1, ZDT2 y ZDT3
 python -m src.benchmarks.zdt
 
 # 5. Batería estadística completa con 15 semillas y Wilcoxon (~4 min, admite --escenario)

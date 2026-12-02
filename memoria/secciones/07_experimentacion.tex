@@ -5,21 +5,25 @@
 
 \begin{itemize}
   \item \textbf{Instancias.} Los dos hoteles, con $\Tmax = 480$ min y sin preferencias.
-  \item \textbf{Presupuesto.} Todos los métodos estocásticos realizan exactamente 20.100 evaluaciones por ejecución. La heurística voraz es determinista.
-  \item \textbf{Repeticiones.} 15 semillas independientes: 42, 101, 203, 314, 456, 578, 619, 723, 831, 954, 1024, 1234, 2048, 3072 y 4096.
-  \item \textbf{Métricas.} Hipervolumen con punto de referencia $(\Tmax, 0) = (480\ \text{min}, 0\ \text{puntos})$ y \emph{spread} $\Delta$. Se informa de la media y de la desviación típica poblacional de las 15 ejecuciones.
-  \item \textbf{Contraste.} Test pareado bilateral de rangos con signo de Wilcoxon sobre el hipervolumen de cada línea base frente a NSGA-II, con $\alpha = 0{,}05$.
+  \item \textbf{Presupuesto.} NSGA-II, la búsqueda aleatoria, la suma ponderada y la $\varepsilon$-restricción realizan exactamente 20.100 evaluaciones de la función objetivo por ejecución; la batería cuenta las llamadas en cada ejecución y lo registra. La heurística voraz es un método constructivo determinista y no está equiparada en presupuesto: en cada hotel, 29 rutas construidas y evaluadas de forma incremental (unos 4 ms), frente a las 20.100 evaluaciones de los métodos estocásticos. La puntuación y el tiempo de cada ruta se calculan a medida que se construye, con entre 3.165 y 3.486 comprobaciones de factibilidad al insertar una parada; NSGA-II tarda unos 7 s. Se incluye como referencia constructiva, no como competidor con el mismo presupuesto.
+  \item \textbf{Repeticiones.} 15 semillas: 42, 101, 203, 314, 456, 578, 619, 723, 831, 954, 1024, 1234, 2048, 3072 y 4096. La semilla es común a los cinco métodos en cada réplica, y los generadores de \code{random} y NumPy se reinician con ella justo antes de ejecutar cada algoritmo. Así cada par (algoritmo, semilla) es reproducible por separado y su resultado no depende del orden de ejecución.
+  \item \textbf{Métricas.} Hipervolumen con punto de referencia $(\Tmax, 0) = (480\ \text{min}, 0\ \text{puntos})$, e irregularidad del espaciado. Esta segunda es una medida propia, no el \emph{spread} $\Delta$ de \citet{deb2002}: con las $N$ soluciones del frente ordenadas por tiempo y $d_i$ la distancia euclídea entre las soluciones $i$ e $i+1$ en el espacio (tiempo, puntuación),
+  \begin{equation}
+    I = \frac{\sum_{i=1}^{N-1} \lvert d_i - \bar d \rvert}{(N-1)\,\bar d},
+  \end{equation}
+  que vale 0 si las soluciones están igualmente espaciadas y crece con la irregularidad. A diferencia de $\Delta$, no incluye la distancia a los extremos del frente óptimo, que no se conoce, y no normaliza los objetivos, de modo que las distancias quedan dominadas por el tiempo (en minutos). Con menos de dos soluciones vale 0 por convenio. Solo describe el reparto de cada frente: no mide convergencia ni extensión y no se usa para decidir qué método es mejor. Se informa de la media y de la desviación típica poblacional de las 15 ejecuciones.
+  \item \textbf{Contraste.} Test pareado bilateral de rangos con signo de Wilcoxon sobre el hipervolumen de cada línea base frente a NSGA-II, emparejando por semilla, con $\alpha = 0{,}05$. Se usa la implementación de SciPy, que calcula el $p$-valor exacto si no hay empates ni diferencias nulas y, si los hay, la aproximación normal; el método aplicado se registra junto a cada $p$-valor. Si todas las diferencias son nulas se informa $p = 1$, y si las muestras no son válidas (tamaños distintos, vacías o con valores no finitos) el cálculo se detiene con un error en lugar de recurrir a otro test.
 \end{itemize}
 
-\subsection{Validación en problemas de prueba}
+\subsection{Pruebas del núcleo y contraste en problemas ZDT}
 \label{sec:zdt}
 
-Antes de aplicarlo al caso real, el núcleo de NSGA-II (ordenación no dominada, aglomeración y torneo) se validó en tres problemas ZDT \citep{zitzler2000} con 30 variables continuas en $[0,1]$, cuyo frente es conocido. En los tres, $f_1(x) = x_1$, $g(x) = 1 + \frac{9}{29}\sum_{i=2}^{30} x_i$ y $f_2(x) = g(x)\,h(f_1, g)$, y el frente óptimo corresponde a $g(x) = 1$. Para variables continuas se usaron el cruce SBX ($\eta_c = 15$, cada variable cruzada con probabilidad 0,5) y la mutación polinomial ($\eta_m = 20$, probabilidad $1/30$ por variable), con $N = 100$, $G = 250$ y semilla 42.
+El núcleo del NSGA-II de rutas (dominancia con restricciones de Deb, ordenación no dominada, distancia de aglomeración, torneo binario y selección ambiental elitista) se comprueba con pruebas unitarias sobre casos pequeños calculados a mano (\code{tests/test\_nsga2\_core.py}). Además, como contraste del esquema algorítmico, se ejecutó una implementación continua independiente de NSGA-II (\code{src/benchmarks/zdt.py}) en tres problemas ZDT \citep{zitzler2000} con 30 variables continuas en $[0,1]$, cuyo frente es conocido. Esta implementación reproduce los mismos mecanismos con operadores para variables reales, pero no comparte código con la de rutas, de modo que sus resultados no validan directamente el algoritmo aplicado a Gran Canaria. En los tres, $f_1(x) = x_1$, $g(x) = 1 + \frac{9}{29}\sum_{i=2}^{30} x_i$ y $f_2(x) = g(x)\,h(f_1, g)$, y el frente óptimo corresponde a $g(x) = 1$. Para variables continuas se usaron el cruce SBX ($\eta_c = 15$, cada variable cruzada con probabilidad 0,5) y la mutación polinomial ($\eta_m = 20$, probabilidad $1/30$ por variable), con $N = 100$, $G = 250$ y una sola ejecución con semilla 42, por lo que los IGD de la tabla~\ref{tab:zdt} son valores de una ejecución y no medias. El IGD se calcula frente a 500 puntos del frente de referencia. En ZDT1 y ZDT2 esos puntos son exactos; en ZDT3 el frente se obtiene de forma aproximada, filtrando los puntos no dominados de una rejilla de 5.000 valores de $f_1$ y tomando 500 de ellos, con un error de discretización del orden de $10^{-4}$, despreciable frente al IGD obtenido.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Validación de NSGA-II en la familia ZDT (IGD frente a 500 puntos del frente teórico).}
+\caption{Implementación continua de NSGA-II en la familia ZDT: una ejecución con semilla 42. IGD frente a 500 puntos del frente de referencia (exacto en ZDT1 y ZDT2, aproximado en ZDT3).}
 \label{tab:zdt}
 \begin{tabular}{@{}l l l c c@{}}
 \toprule
@@ -35,11 +39,11 @@ ZDT3 & Discontinuo & $1 - \sqrt{f_1/g} - (f_1/g)\sin(10\pi f_1)$ & 100 & 0,0127 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{validacion_zdt_familia.png}
-\caption{Frentes obtenidos por NSGA-II (puntos) frente a los frentes teóricos (línea) en ZDT1, ZDT2 y ZDT3.}
+\caption{Frentes obtenidos por la implementación continua de NSGA-II (puntos; una ejecución, semilla 42) frente a los frentes de referencia (línea) en ZDT1, ZDT2 y ZDT3.}
 \label{fig:zdt}
 \end{figure}
 
-En los tres casos las 100 soluciones cubren todo el rango de $f_1$. En ZDT3 el algoritmo encuentra los cinco tramos del frente discontinuo y en ZDT1 queda muy cerca del frente. En ZDT2, de frente no convexo, la cobertura es completa pero las soluciones quedan algo por encima del frente teórico (figura~\ref{fig:zdt}), lo que explica su mayor IGD: con 250 generaciones la convergencia en ese problema todavía no es completa. La validación confirma que los mecanismos de dominancia y de diversidad funcionan en frentes convexos, no convexos y discontinuos.
+En los tres casos las 100 soluciones cubren todo el rango de $f_1$. En ZDT3 el algoritmo encuentra los cinco tramos del frente discontinuo y en ZDT1 queda muy cerca del frente. En ZDT2, de frente no convexo, la cobertura es completa pero las soluciones quedan algo por encima del frente teórico (figura~\ref{fig:zdt}), lo que explica su mayor IGD: con 250 generaciones la convergencia en ese problema todavía no es completa. El contraste indica que el esquema de dominancia y diversidad de NSGA-II, tal como se ha implementado en la versión continua, se comporta como se espera en frentes convexos, no convexos y discontinuos. No es una prueba de convergencia exacta ni sustituye a las pruebas unitarias del algoritmo de rutas.
 
 \subsection{Comparación de algoritmos en Gran Canaria}
 
@@ -48,25 +52,25 @@ La tabla~\ref{tab:resultados} recoge los resultados de las 15 semillas y la figu
 \begin{table}[H]
 \centering
 \small
-\caption{Hipervolumen (media $\pm$ desviación típica, 15 semillas), \emph{spread} medio y test de Wilcoxon frente a NSGA-II. La mejora es la de NSGA-II sobre cada método.}
+\caption{Hipervolumen (media $\pm$ desviación típica, 15 semillas), irregularidad del espaciado media ($I$) y test de Wilcoxon frente a NSGA-II. La mejora es la de NSGA-II sobre cada método. La heurística voraz no está equiparada en presupuesto.}
 \label{tab:resultados}
 \begin{tabular}{@{}l r c c r@{}}
 \toprule
-Algoritmo & Hipervolumen & $\Delta$ & $p$ vs NSGA-II & Mejora \\
+Algoritmo & Hipervolumen & $I$ & $p$ vs NSGA-II & Mejora \\
 \midrule
 \multicolumn{5}{@{}l}{\emph{Hotel Santa Catalina (Las Palmas)}} \\
 NSGA-II & \textbf{11.594,3 $\pm$ 24,5} & 0,428 & --- & --- \\
 Voraz & 10.188,9 $\pm$ 0,0 & 0,275 & $6{,}4 \times 10^{-4}$ & +13,8 \% \\
-Búsqueda aleatoria & 10.050,3 $\pm$ 99,9 & 0,447 & $6{,}1 \times 10^{-5}$ & +15,4 \% \\
-$\varepsilon$-restricción & 9.711,9 $\pm$ 254,0 & 0,307 & $6{,}1 \times 10^{-5}$ & +19,4 \% \\
-Suma ponderada & 6.839,8 $\pm$ 490,3 & 1,076 & $6{,}1 \times 10^{-5}$ & +69,5 \% \\
+Búsqueda aleatoria & 10.045,0 $\pm$ 120,8 & 0,448 & $6{,}1 \times 10^{-5}$ & +15,4 \% \\
+$\varepsilon$-restricción & 9.768,8 $\pm$ 327,4 & 0,324 & $6{,}1 \times 10^{-5}$ & +18,7 \% \\
+Suma ponderada & 6.945,7 $\pm$ 587,1 & 1,020 & $6{,}1 \times 10^{-5}$ & +66,9 \% \\
 \midrule
 \multicolumn{5}{@{}l}{\emph{Hotel Lopesan Villa del Conde (Meloneras)}} \\
 NSGA-II & \textbf{10.013,1 $\pm$ 64,4} & 0,597 & --- & --- \\
 Voraz & 9.095,0 $\pm$ 0,0 & 0,346 & $6{,}1 \times 10^{-5}$ & +10,1 \% \\
-Búsqueda aleatoria & 8.694,5 $\pm$ 90,4 & 0,632 & $6{,}1 \times 10^{-5}$ & +15,2 \% \\
-$\varepsilon$-restricción & 8.389,8 $\pm$ 286,4 & 0,332 & $6{,}1 \times 10^{-5}$ & +19,3 \% \\
-Suma ponderada & 5.411,4 $\pm$ 726,3 & 1,091 & $6{,}1 \times 10^{-5}$ & +85,0 \% \\
+Búsqueda aleatoria & 8.690,2 $\pm$ 151,4 & 0,612 & $6{,}1 \times 10^{-5}$ & +15,2 \% \\
+$\varepsilon$-restricción & 8.309,4 $\pm$ 327,5 & 0,341 & $6{,}1 \times 10^{-5}$ & +20,5 \% \\
+Suma ponderada & 5.292,4 $\pm$ 769,0 & 1,091 & $6{,}1 \times 10^{-5}$ & +89,2 \% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -85,7 +89,7 @@ Suma ponderada & 5.411,4 $\pm$ 726,3 & 1,091 & $6{,}1 \times 10^{-5}$ & +85,0 \%
 \label{fig:boxplot}
 \end{figure}
 
-NSGA-II obtiene el mayor hipervolumen en los dos hoteles, con diferencias significativas frente a las cuatro líneas base ($p < 0{,}001$). Gana además en las 15 semillas: su peor ejecución (11.524,5 en Santa Catalina y 9.857,0 en Lopesan) supera a la mejor de cualquier otro método. El valor $6{,}1 \times 10^{-5} = 2/2^{15}$ es el menor $p$-valor posible del test exacto de Wilcoxon con 15 pares. Frente a la heurística voraz en Santa Catalina, varias semillas de NSGA-II dan el mismo hipervolumen y la voraz es constante, así que hay empates en las diferencias y SciPy usa la aproximación normal ($p = 6{,}4 \times 10^{-4}$). La desviación típica de NSGA-II es pequeña: un 0,2 \% de la media en Santa Catalina y un 0,6 \% en Lopesan.
+NSGA-II obtiene el mayor hipervolumen en los dos hoteles, con diferencias significativas frente a las cuatro líneas base ($p < 0{,}001$). Gana además en las 15 semillas: su peor ejecución (11.524,5 en Santa Catalina y 9.857,0 en Lopesan) supera a la mejor de cualquier otro método. El valor $6{,}1 \times 10^{-5} = 2/2^{15}$ es el menor $p$-valor posible del test exacto de Wilcoxon con 15 pares. Frente a la heurística voraz en Santa Catalina, varias semillas de NSGA-II dan el mismo hipervolumen y la voraz es constante, así que hay empates en las diferencias y SciPy usa la aproximación normal ($p = 6{,}4 \times 10^{-4}$); el resto de comparaciones usa el test exacto. La irregularidad del espaciado solo describe el reparto de cada frente: la de la voraz y la $\varepsilon$-restricción es menor que la de NSGA-II porque sus frentes tienen menos puntos y más regulares, no porque sean mejores. La desviación típica de NSGA-II es pequeña: un 0,2 \% de la media en Santa Catalina y un 0,6 \% en Lopesan.
 
 \paragraph{Convergencia.} La figura~\ref{fig:convergencia} muestra la evolución de una ejecución. El hipervolumen supera al de la heurística voraz en torno a la generación 10, alcanza el 99 \% de su valor final en la generación 139 y sigue mejorando despacio hasta la 200. La mejor puntuación factible avanza a saltos, cuando el algoritmo encuentra una combinación nueva de POIs que cabe en las 8 horas.
 
