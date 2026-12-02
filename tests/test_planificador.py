@@ -92,6 +92,70 @@ class TestOptimizarRuta(unittest.TestCase):
         with self.assertRaises(ValueError):
             optimizar_ruta(SC, 480, TODAS, [], obligatorio="Hotel Santa Catalina (Las Palmas)")
 
+    # ---- F-04: visita obligatoria con categorías vacías y restricciones combinadas ----
+    def test_categorias_vacias_con_obligatorio_factible(self) -> None:
+        res = optimizar_ruta(SC, 480, [], [], obligatorio="Roque Nublo", config=RAPIDO)
+        self.assertFalse(res.vacio)
+        self.assertIsNone(res.motivo)
+        # Solo está permitido el obligatorio: la única ruta es ir a él y volver.
+        self.assertEqual(len(res.problema.available_nodes()), 1)
+        self.assertEqual([res.paradas(ind) for ind in res.frente], [["Roque Nublo"]])
+        datos = res.a_dict()
+        for clave in ("express", "equilibrada", "exhaustiva"):
+            ruta = datos["opciones_recomendadas"][clave]
+            self.assertEqual(ruta["paradas_ordenadas"], ["Roque Nublo"])
+            self.assertLessEqual(ruta["tiempo_total_min"], 480)
+            self.assertEqual(ruta["itinerario_completo"][0], ruta["itinerario_completo"][-1])
+
+    def test_categorias_vacias_con_obligatorio_que_no_cabe(self) -> None:
+        res = optimizar_ruta(SC, 200, [], [], obligatorio="Roque Nublo", config=RAPIDO)
+        self.assertTrue(res.vacio)
+        self.assertIn("no cabe", res.motivo)
+
+    def test_obligatorio_de_categoria_no_marcada_no_esta_prohibido(self) -> None:
+        res = optimizar_ruta(SC, 480, ["Playa y costa"], [], obligatorio="Roque Nublo", config=RAPIDO)
+        nodo = res.nombres.index("Roque Nublo")
+        self.assertEqual(res.problema.mandatory_node, nodo)
+        self.assertNotIn(nodo, res.problema.forbidden_nodes)
+
+    def test_obligatorio_descartado_tiene_prioridad_con_categorias_vacias(self) -> None:
+        res = optimizar_ruta(SC, 480, [], ["Roque Nublo"], obligatorio="Roque Nublo", config=RAPIDO)
+        self.assertTrue(res.vacio)
+        self.assertIn("has descartado la visita obligatoria", res.motivo.lower())
+
+    def test_restricciones_duplicadas(self) -> None:
+        # Descartes repetidos y un obligatorio cuya categoría no está marcada: forbidden_nodes
+        # no repite nodos y nunca contiene el obligatorio.
+        excluidos = ["Tufia (Poblado y Playa)", "Tufia (Poblado y Playa)", "Bufadero de la Garita"]
+        res = optimizar_ruta(SC, 480, ["Playa y costa"], excluidos, obligatorio="Roque Nublo", config=RAPIDO)
+        self.assertFalse(res.vacio)
+        prohibidos = res.problema.forbidden_nodes
+        self.assertEqual(len(prohibidos), len(set(prohibidos)))
+        self.assertNotIn(res.problema.mandatory_node, prohibidos)
+        for ind in _todas_las_rutas(res):
+            self.assertIn("Roque Nublo", res.paradas(ind))
+            self.assertNotIn("Tufia (Poblado y Playa)", res.paradas(ind))
+        # El obligatorio repetido entre los descartados sigue siendo una contradicción.
+        res = optimizar_ruta(SC, 480, TODAS, ["Roque Nublo", "Roque Nublo"], obligatorio="Roque Nublo", config=RAPIDO)
+        self.assertTrue(res.vacio)
+
+    def test_restricciones_incompatibles_no_lanzan_excepciones(self) -> None:
+        todos = list(cargar_categorias(SC))
+        casos = [
+            dict(t_max=480, categorias=TODAS, excluidos=todos, obligatorio=None),          # todo descartado
+            dict(t_max=480, categorias=[], excluidos=[], obligatorio=None),                # nada marcado
+            dict(t_max=30, categorias=TODAS, excluidos=[], obligatorio=None),              # nada cabe
+            dict(t_max=480, categorias=TODAS, excluidos=["Roque Nublo"], obligatorio="Roque Nublo"),
+            dict(t_max=100, categorias=TODAS, excluidos=[], obligatorio="Roque Nublo"),
+        ]
+        for caso in casos:
+            with self.subTest(**{k: v for k, v in caso.items() if k != "excluidos"}):
+                res = optimizar_ruta(SC, caso["t_max"], caso["categorias"], caso["excluidos"],
+                                     obligatorio=caso["obligatorio"], config=RAPIDO)
+                self.assertTrue(res.vacio)
+                self.assertTrue(res.motivo)
+                self.assertEqual(res.a_dict()["opciones_recomendadas"], {})
+
     def test_sin_restricciones_reproduce_main(self) -> None:
         """Con todas las categorías y nada descartado sale el mismo frente que main.py."""
         res = optimizar_ruta(SC, 480, TODAS, [])

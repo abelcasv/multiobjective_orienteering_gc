@@ -146,10 +146,12 @@ def optimizar_ruta(
     poi_cats = cargar_categorias(escenario)
     _comprobar_nombres(escenario, categorias, excluidos + ([obligatorio] if obligatorio else []), poi_cats)
 
-    if not categorias:
-        return _vacio(escenario, t_max, "No has marcado ninguna categoría de lugares.")
     if obligatorio is not None and obligatorio in excluidos:
         return _vacio(escenario, t_max, f"Has descartado la visita obligatoria '{obligatorio}'.")
+    # F = ({i : C(i) ∩ C* = ∅} ∪ E) \ {m}: sin categorías solo queda permitida la visita
+    # obligatoria, así que el resultado solo es vacío por esta causa si no la hay.
+    if not categorias and obligatorio is None:
+        return _vacio(escenario, t_max, "No has marcado ninguna categoría de lugares.")
 
     matriz, nombres = load_distance_matrix(escenario)
     base = create_problem_instance(matriz, nombres, ESCENARIOS[escenario], escenario, t_max=t_max)
