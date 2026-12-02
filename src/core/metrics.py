@@ -29,7 +29,24 @@ def calcular_hipervolumen(
     return float(hypervolume)
 
 
-def calcular_spread(points: List[Tuple[float, float]]) -> float:
+def calcular_irregularidad_espaciado(points: List[Tuple[float, float]]) -> float:
+    """Irregularidad del espaciado entre soluciones consecutivas de un frente (métrica propia).
+
+    Con los puntos ordenados por tiempo y d_i la distancia euclídea entre los puntos i e i+1
+    (i = 1..N-1), devuelve
+
+        I = sum_i |d_i - mean(d)| / ((N - 1) * mean(d)),
+
+    es decir, la desviación absoluta media de los huecos relativa a su media. Vale 0 si todos
+    los huecos son iguales y crece cuanto más irregular es el espaciado.
+
+    NO es el Spread Delta de Deb et al. (2002): no incluye los términos d_f y d_l de distancia
+    a los extremos del frente óptimo, que en este problema no se conocen. Limitaciones:
+    - no mide la extensión del frente, solo la regularidad de sus huecos;
+    - se calcula en las unidades originales (minutos y puntos) sin normalizar, así que los
+      huecos están dominados por el eje del tiempo;
+    - con menos de 2 puntos, o si todos coinciden, devuelve 0.
+    """
     if len(points) < 2:
         return 0.0
 

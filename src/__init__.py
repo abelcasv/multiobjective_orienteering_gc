@@ -5,7 +5,7 @@ Paquete del optimizador de rutas turísticas en Gran Canaria (MOOP).
 from .core.problem import OrienteeringProblem, GAConfig, Individual
 from .core.metrics import (
     calcular_hipervolumen,
-    calcular_spread,
+    calcular_irregularidad_espaciado,
     test_wilcoxon,
     resumen_estadistico,
 )
@@ -20,7 +20,7 @@ __all__ = [
     "GAConfig",
     "Individual",
     "calcular_hipervolumen",
-    "calcular_spread",
+    "calcular_irregularidad_espaciado",
     "test_wilcoxon",
     "resumen_estadistico",
     "NSGA2Orienteering",

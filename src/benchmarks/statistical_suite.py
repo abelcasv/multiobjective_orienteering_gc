@@ -12,7 +12,7 @@ try:
     from ..core.problem import OrienteeringProblem, GAConfig
     from ..core.metrics import (
         calcular_hipervolumen,
-        calcular_spread,
+        calcular_irregularidad_espaciado,
         test_wilcoxon,
         resumen_estadistico,
     )
@@ -28,7 +28,7 @@ except (ImportError, ValueError):
     from src.core.problem import OrienteeringProblem, GAConfig
     from src.core.metrics import (
         calcular_hipervolumen,
-        calcular_spread,
+        calcular_irregularidad_espaciado,
         test_wilcoxon,
         resumen_estadistico,
     )
@@ -101,7 +101,7 @@ def run_statistical_benchmark(
         for algo in algorithms:
             pts, elapsed = _evaluate_algorithm_run(algo, problem)
             hv = calcular_hipervolumen(pts, ref_point=(problem.t_max, 0.0))
-            sp = calcular_spread(pts)
+            sp = calcular_irregularidad_espaciado(pts)
             results[algo]["hipervolumen"].append(hv)
             results[algo]["spread"].append(sp)
             results[algo]["tiempo_segundos"].append(elapsed)

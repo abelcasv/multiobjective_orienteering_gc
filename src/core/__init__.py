@@ -1,7 +1,7 @@
 from .problem import OrienteeringProblem, GAConfig, Individual
 from .metrics import (
     calcular_hipervolumen,
-    calcular_spread,
+    calcular_irregularidad_espaciado,
     test_wilcoxon,
     resumen_estadistico,
 )
@@ -11,7 +11,7 @@ __all__ = [
     "GAConfig",
     "Individual",
     "calcular_hipervolumen",
-    "calcular_spread",
+    "calcular_irregularidad_espaciado",
     "test_wilcoxon",
     "resumen_estadistico",
 ]
