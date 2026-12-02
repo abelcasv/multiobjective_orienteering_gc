@@ -15,7 +15,7 @@ El caso de estudio tiene **30 puntos de interés (POIs)** de Gran Canaria y **2 
 | Red de carreteras | OpenStreetMap, descargada con OSMnx | © colaboradores de OpenStreetMap, **ODbL 1.0** |
 | Coordenadas de los hoteles | Google Maps, consulta manual | Solo se guardan coordenadas puntuales |
 | Coordenadas de los POIs | Recopiladas manualmente por el equipo; el notebook comprueba que caen dentro de la isla | Datos propios |
-| Tiempos de referencia: 12 pares para calibrar y 4 para validar | Google Maps, consulta manual (los de calibración, en día laborable a media mañana) | Muestra pequeña usada para ajustar y comprobar un factor; no se redistribuyen datos de Google |
+| Tiempos de referencia: 16 tiempos de trayecto, 12 pares para calibrar y 4 para validar | Google Maps, consulta manual (los 12 de calibración en día laborable a media mañana, incorporados en octubre de 2026; los 4 de validación el 24/10/2026) | Se conservan en el repositorio (notebook, `calibracion_google.csv` y `validacion_hoteles.csv`) solo para reproducir y verificar la calibración y la validación. La matriz deriva de OpenStreetMap (ODbL), no de Google; no se ha almacenado ningún otro contenido de Google Maps |
 | Puntuaciones y tiempos de visita | Propuestos con un asistente de IA, revisados por el equipo y contrastados con las valoraciones de Google Maps (ver sección 5) | Valores ilustrativos propios; los datos de Google no se guardan |
 
 **Sobre la ODbL.** La matriz de tiempos se deriva de la base de datos de OpenStreetMap. Si se publica, debe atribuirse ("© colaboradores de OpenStreetMap") y distribuirse con la misma licencia ODbL. Los mapas interactivos usan las teselas de OpenStreetMap, que ya muestran esa atribución.
