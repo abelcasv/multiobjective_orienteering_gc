@@ -64,24 +64,56 @@ def calcular_irregularidad_espaciado(points: List[Tuple[float, float]]) -> float
     return float(numerator / denominator) if denominator > 0 else 0.0
 
 
+def _validar_muestras_pareadas(sample_a: List[float], sample_b: List[float]) -> Tuple[np.ndarray, np.ndarray]:
+    a = np.asarray(sample_a, dtype=float)
+    b = np.asarray(sample_b, dtype=float)
+    if a.ndim != 1 or b.ndim != 1:
+        raise ValueError("Las muestras deben ser vectores unidimensionales.")
+    if a.size != b.size:
+        raise ValueError(f"El test de Wilcoxon es pareado: las muestras deben tener el mismo tamaño "
+                         f"({a.size} frente a {b.size}).")
+    if a.size == 0:
+        raise ValueError("Las muestras están vacías.")
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
+        raise ValueError("Las muestras contienen valores no finitos (NaN o infinito).")
+    return a, b
+
+
 def test_wilcoxon(sample_a: List[float], sample_b: List[float]) -> Dict[str, Any]:
-    diffs = np.array(sample_a) - np.array(sample_b)
-    if np.all(diffs == 0):
-        return {"statistic": 0.0, "p_value": 1.0, "significant_at_005": False}
-    try:
-        res = stats.wilcoxon(sample_a, sample_b, alternative="two-sided")
-        return {
-            "statistic": float(res.statistic),
-            "p_value": float(res.pvalue),
-            "significant_at_005": bool(res.pvalue < 0.05),
-        }
-    except Exception:
-        stat, p_val = stats.ranksums(sample_a, sample_b)
-        return {
-            "statistic": float(stat),
-            "p_value": float(p_val),
-            "significant_at_005": bool(p_val < 0.05),
-        }
+    """Test pareado de rangos con signo de Wilcoxon, bilateral (scipy.stats.wilcoxon).
+
+    Las posiciones i de las dos muestras deben corresponder al mismo par (la misma semilla).
+    Los datos inválidos (tamaños distintos, vacíos o no finitos) lanzan ValueError: nunca se
+    sustituye por otro test. Las diferencias nulas se descartan (zero_method="wilcox", el valor
+    por defecto de scipy). scipy usa la distribución exacta si no hay empates ni diferencias
+    nulas y n <= 50; en otro caso, la aproximación normal con corrección de continuidad (o una
+    permutación exacta si n <= 13). El método usado se devuelve en "metodo".
+    Si todas las diferencias son nulas no hay nada que contrastar: se devuelve p = 1 con
+    metodo = "sin_diferencias".
+    """
+    a, b = _validar_muestras_pareadas(sample_a, sample_b)
+    diffs = a - b
+    nonzero = np.abs(diffs[diffs != 0])
+    info = {
+        "n_pares": int(diffs.size),
+        "n_diferencias_nulas": int(diffs.size - nonzero.size),
+        "empates_en_rangos": bool(nonzero.size != np.unique(nonzero).size),
+    }
+    if nonzero.size == 0:
+        return {"statistic": 0.0, "p_value": 1.0, "significant_at_005": False,
+                "metodo": "sin_diferencias", **info}
+    res = stats.wilcoxon(a, b, alternative="two-sided")
+    if diffs.size > 50 or info["n_diferencias_nulas"] > 0 or info["empates_en_rangos"]:
+        metodo = "permutacion_exacta" if diffs.size <= 13 else "aproximacion_normal"
+    else:
+        metodo = "exacto"
+    return {
+        "statistic": float(res.statistic),
+        "p_value": float(res.pvalue),
+        "significant_at_005": bool(res.pvalue < 0.05),
+        "metodo": metodo,
+        **info,
+    }
 
 
 def resumen_estadistico(sample: List[float]) -> Dict[str, float]:
