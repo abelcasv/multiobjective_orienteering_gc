@@ -1,3 +1,15 @@
+"""Validación de una implementación continua de NSGA-II en ZDT1, ZDT2 y ZDT3.
+
+Alcance: este módulo tiene su propia implementación de NSGA-II para variables continuas
+(SBX, mutación polinomial, ordenación no dominada, aglomeración y torneo propios). NO comparte
+código con NSGA2Orienteering (src/algorithms/genetic_algorithm.py), que trabaja con rutas de
+longitud variable. Por tanto, estos resultados validan esta implementación continua y el
+esquema NSGA-II que ambas siguen, pero no el código del algoritmo de rutas, que se prueba en
+tests/test_nsga2_core.py.
+
+Los IGD son el resultado de una única ejecución (población 100, 250 generaciones, semilla 42):
+son una aproximación experimental, no una prueba de convergencia.
+"""
 from pathlib import Path
 from typing import Callable, Dict, List, Tuple
 import random
@@ -185,7 +197,15 @@ def _select_next_generation_zdt(population: List[ZDTIndividual], pop_size: int) 
 
 
 def true_pareto_front(problem_name: str, n_points: int = 500) -> np.ndarray:
-    """Devuelve puntos (f1, f2) sobre el frente de Pareto teórico exacto con g(x)=1."""
+    """Puntos (f1, f2) de referencia del frente de Pareto (g(x) = 1) para calcular el IGD.
+
+    ZDT1 y ZDT2: n_points puntos exactos de la curva analítica, equiespaciados en f1.
+    ZDT3: referencia APROXIMADA. El frente son 5 tramos discontinuos; se evalúa la curva en una
+    malla de 5000 valores de f1, se conservan los puntos no dominados y se toman n_points de
+    ellos equiespaciados por índice (no por longitud de curva). Frente a una malla de 10^6
+    valores, la distancia máxima en el espacio de objetivos es de unos 9e-5 y los extremos de
+    los tramos difieren como mucho 6e-4 en f1.
+    """
     if problem_name == "ZDT1":
         true_f1 = np.linspace(0.0, 1.0, n_points)
         true_f2 = 1.0 - np.sqrt(true_f1)
@@ -258,7 +278,8 @@ def _plot_single_zdt(ax: plt.Axes, problem_name: str, front: List[ZDTIndividual]
             f1_curve = np.insert(f1_curve, idx, np.nan)
             f2_curve = np.insert(f2_curve, idx, np.nan)
 
-    ax.plot(f1_curve, f2_curve, "r-", linewidth=2.0, label="Frente Teórico")
+    ax.plot(f1_curve, f2_curve, "r-", linewidth=2.0,
+            label="Frente de referencia (aprox.)" if problem_name == "ZDT3" else "Frente teórico")
     ax.scatter(
         [ind.f1 for ind in front],
         [ind.f2 for ind in front],
@@ -266,7 +287,7 @@ def _plot_single_zdt(ax: plt.Axes, problem_name: str, front: List[ZDTIndividual]
         s=32,
         alpha=0.8,
         edgecolors="black",
-        label=f"NSGA-II (IGD = {igd:.4f})",
+        label=f"NSGA-II continuo (IGD = {igd:.4f})",
     )
     ax.set_xlabel("$f_1(x)$ (Minimizar)", fontsize=10)
     ax.set_ylabel("$f_2(x)$ (Minimizar)", fontsize=10)
@@ -278,7 +299,7 @@ def plot_zdt1_benchmark(f1_front: List[ZDTIndividual], igd: float, output_path: 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(8, 5))
     _plot_single_zdt(ax, "ZDT1", f1_front, igd)
-    ax.set_title("Validación de NSGA-II en Benchmark Analítico Estándar: ZDT1", fontsize=12, fontweight="bold")
+    ax.set_title("NSGA-II continuo (zdt.py) en ZDT1: una ejecución, semilla 42", fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(output_path, dpi=300)
     plt.close(fig)
@@ -296,14 +317,14 @@ def plot_zdt_family(results: Dict[str, Tuple[List[ZDTIndividual], float]], outpu
         front, igd = results[name]
         _plot_single_zdt(ax, name, front, igd)
         ax.set_title(titles[name], fontsize=11, fontweight="bold")
-    fig.suptitle("Validación Analítica de NSGA-II en la Familia ZDT", fontsize=13, fontweight="bold")
+    fig.suptitle("NSGA-II continuo (zdt.py) en la familia ZDT: una ejecución, semilla 42", fontsize=13, fontweight="bold")
     fig.tight_layout()
     fig.savefig(output_path, dpi=300)
     plt.close(fig)
 
 
 def main() -> None:
-    print("--> Ejecutando validación analítica de NSGA-II en ZDT1, ZDT2 y ZDT3...")
+    print("--> Ejecutando la implementación continua de NSGA-II en ZDT1, ZDT2 y ZDT3 (semilla 42)...")
     results: Dict[str, Tuple[List[ZDTIndividual], float]] = {}
     for name in ("ZDT1", "ZDT2", "ZDT3"):
         front, igd = run_zdt_validation(name)
