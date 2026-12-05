@@ -1,5 +1,9 @@
 # Optimización Multiobjetivo de Rutas Turísticas en Gran Canaria (MOOP)
 
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://rutasgrancanaria.streamlit.app)
+
+**Dashboard en línea:** [rutasgrancanaria.streamlit.app](https://rutasgrancanaria.streamlit.app). Elige hotel, tiempo disponible y preferencias, y obtén las rutas recomendadas sin instalar nada.
+
 Proyecto para la asignatura **Optimización y Heurística** (Grado en Ciencia e Ingeniería de Datos / IA).
 Encuadrado en la modalidad **C5: Optimización Multiobjetivo (Dificultad Alta)**.
 
