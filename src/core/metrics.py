@@ -86,8 +86,9 @@ def test_wilcoxon(sample_a: List[float], sample_b: List[float]) -> Dict[str, Any
     Los datos inválidos (tamaños distintos, vacíos o no finitos) lanzan ValueError: nunca se
     sustituye por otro test. Las diferencias nulas se descartan (zero_method="wilcox", el valor
     por defecto de scipy). scipy usa la distribución exacta si no hay empates ni diferencias
-    nulas y n <= 50; en otro caso, la aproximación normal con corrección de continuidad (o una
-    permutación exacta si n <= 13). El método usado se devuelve en "metodo".
+    nulas y n <= 50; en otro caso usa la aproximación normal sin corrección de continuidad
+    (correction=False, valor por defecto), o una permutación exacta si n <= 13. El método usado
+    se devuelve en "metodo".
     Si todas las diferencias son nulas no hay nada que contrastar: se devuelve p = 1 con
     metodo = "sin_diferencias".
     """
@@ -102,7 +103,7 @@ def test_wilcoxon(sample_a: List[float], sample_b: List[float]) -> Dict[str, Any
     if nonzero.size == 0:
         return {"statistic": 0.0, "p_value": 1.0, "significant_at_005": False,
                 "metodo": "sin_diferencias", **info}
-    res = stats.wilcoxon(a, b, alternative="two-sided")
+    res = stats.wilcoxon(a, b, alternative="two-sided", correction=False)
     if diffs.size > 50 or info["n_diferencias_nulas"] > 0 or info["empates_en_rangos"]:
         metodo = "permutacion_exacta" if diffs.size <= 13 else "aproximacion_normal"
     else:
